@@ -3,6 +3,7 @@ import shutil
 import tempfile
 import uuid
 import zipfile
+import subprocess
 from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
@@ -45,6 +46,9 @@ projects = {}
 class GenerateRequest(BaseModel):
     project_id: str
     model: Optional[str] = None
+
+class GitHubUploadRequest(BaseModel):
+    repo_url: str
 
 class ProjectInfo(BaseModel):
     project_id: str
@@ -135,6 +139,83 @@ async def upload_project(file: UploadFile = File(...)):
         if project_dir.exists():
             shutil.rmtree(project_dir)
         raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
+
+@app.post("/api/upload/github", response_model=ProjectInfo)
+async def upload_from_github(request: GitHubUploadRequest):
+    """
+    Clone a GitHub repository and prepare it for documentation generation.
+    """
+    # Validate API key
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not configured on server")
+
+    # Validate GitHub URL
+    if not request.repo_url.startswith("https://github.com/"):
+        raise HTTPException(status_code=400, detail="Only GitHub URLs are supported")
+
+    project_id = str(uuid.uuid4())
+    project_dir = TEMP_DIR / project_id
+    project_dir.mkdir(exist_ok=True)
+
+    try:
+        # Clone the repository
+        print(f"[{project_id}] Cloning repository: {request.repo_url}")
+        result = subprocess.run(
+            ["git", "clone", request.repo_url, str(project_dir / "repo")],
+            capture_output=True,
+            text=True,
+            timeout=60
+        )
+
+        if result.returncode != 0:
+            raise Exception(f"Git clone failed: {result.stderr}")
+
+        work_dir = project_dir / "repo"
+
+        # Scan the project
+        original_cwd = os.getcwd()
+        os.chdir(work_dir)
+        try:
+            repo_structure = scan_repo()
+        finally:
+            os.chdir(original_cwd)
+
+        files = repo_structure.get("structure", [])
+
+        # Extract repo name from URL
+        repo_name = request.repo_url.rstrip("/").split("/")[-1]
+
+        # Create doclify.yaml in the work directory
+        config = {
+            "project": repo_name,
+            "structure": files,
+            "llm": {"model": LiteLLMConfig.DEFAULT_MODEL}
+        }
+
+        config_path = work_dir / "doclify.yaml"
+        with open(config_path, "w", encoding="utf-8") as f:
+            yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+
+        # Store the work directory path for later use
+        projects[project_id] = {"work_dir": str(work_dir)}
+
+        return ProjectInfo(
+            project_id=project_id,
+            name=config["project"],
+            file_count=len(files),
+            files=files[:20]  # Return first 20 files for preview
+        )
+
+    except subprocess.TimeoutExpired:
+        if project_dir.exists():
+            shutil.rmtree(project_dir)
+        raise HTTPException(status_code=500, detail="Repository clone timed out")
+    except Exception as e:
+        # Cleanup on error
+        if project_dir.exists():
+            shutil.rmtree(project_dir)
+        raise HTTPException(status_code=500, detail=f"GitHub upload failed: {str(e)}")
 
 @app.post("/api/generate", response_model=dict)
 async def generate_documentation(request: GenerateRequest, background_tasks: BackgroundTasks):

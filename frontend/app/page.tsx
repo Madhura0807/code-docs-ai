@@ -13,6 +13,7 @@ export default function Home() {
   const [projectName, setProjectName] = useState("");
   const [fileCount, setFileCount] = useState(0);
   const [error, setError] = useState("");
+  const [githubUrl, setGithubUrl] = useState("");
 
   const API_URL = "http://localhost:8000";
 
@@ -97,6 +98,38 @@ export default function Home() {
     }
   };
 
+  const handleGitHubUpload = async () => {
+    if (!githubUrl.trim()) {
+      setError("Please enter a GitHub repository URL");
+      return;
+    }
+
+    setError("");
+    setUploaded(false);
+    setReadme("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/upload/github`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo_url: githubUrl.trim() }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "GitHub upload failed");
+      }
+
+      const data = await response.json();
+      setProjectId(data.project_id);
+      setProjectName(data.name);
+      setFileCount(data.file_count);
+      setUploaded(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload from GitHub. Please try again.");
+    }
+  };
+
   const handleGenerate = async () => {
     if (!projectId) return;
 
@@ -168,7 +201,7 @@ export default function Home() {
           <nav style={{ display: "flex", gap: "32px", fontSize: "14px", color: "#888" }}>
             <a href="#features" style={{ color: "#888", textDecoration: "none" }}>Features</a>
             <a href="#how-it-works" style={{ color: "#888", textDecoration: "none" }}>How It Works</a>
-            <a href="https://github.com/KalyanM45/Doclify" target="_blank" rel="noopener noreferrer" style={{ color: "#888", textDecoration: "none" }}>GitHub</a>
+            <a href="https://github.com/Madhura0807/code-docs-ai" target="_blank" rel="noopener noreferrer" style={{ color: "#888", textDecoration: "none" }}>GitHub</a>
           </nav>
           <button
             onClick={triggerFolderUpload}
@@ -219,13 +252,38 @@ export default function Home() {
             style={{ display: "none" }}
           />
           <a
-            href="https://github.com/KalyanM45/Doclify"
+            href="https://github.com/Madhura0807/code-docs-ai"
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-secondary"
           >
             View on GitHub
           </a>
+        </div>
+
+        {/* GitHub URL Input */}
+        <div style={{ marginTop: "24px", display: "flex", gap: "12px", maxWidth: "600px" }}>
+          <input
+            type="text"
+            placeholder="https://github.com/username/repo"
+            value={githubUrl}
+            onChange={(e) => setGithubUrl(e.target.value)}
+            style={{
+              flex: 1,
+              padding: "12px 16px",
+              borderRadius: "6px",
+              border: "1px solid #333",
+              backgroundColor: "#111",
+              color: "#fafafa",
+              fontSize: "14px"
+            }}
+          />
+          <button
+            onClick={handleGitHubUpload}
+            className="btn btn-primary"
+          >
+            Clone Repo
+          </button>
         </div>
 
         {/* Product Preview */}
@@ -348,7 +406,7 @@ export default function Home() {
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div style={{ width: "40px", height: "40px", borderRadius: "50%", backgroundColor: "#9333ea", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700 }}>1</div>
             <h3 style={{ fontSize: "18px", fontWeight: 600 }}>Upload Your Project</h3>
-            <p style={{ color: "#888" }}>Upload a zip file containing your source code. The system extracts and analyzes the structure.</p>
+            <p style={{ color: "#888" }}>Upload a zip file, select a folder, or provide a GitHub repository URL. The system extracts and analyzes the structure.</p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div style={{ width: "40px", height: "40px", borderRadius: "50%", backgroundColor: "#9333ea", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700 }}>2</div>
@@ -387,7 +445,7 @@ doclify run`}</code>
           <nav style={{ display: "flex", gap: "24px", fontSize: "14px", color: "#888" }}>
             <a href="#features" style={{ color: "#888", textDecoration: "none" }}>Features</a>
             <a href="#how-it-works" style={{ color: "#888", textDecoration: "none" }}>How It Works</a>
-            <a href="https://github.com/KalyanM45/Doclify" target="_blank" rel="noopener noreferrer" style={{ color: "#888", textDecoration: "none" }}>GitHub</a>
+            <a href="https://github.com/Madhura0807/code-docs-ai" target="_blank" rel="noopener noreferrer" style={{ color: "#888", textDecoration: "none" }}>GitHub</a>
           </nav>
           <div style={{ display: "flex", gap: "24px", fontSize: "14px", color: "#888" }}>
             <a href="#" style={{ color: "#888", textDecoration: "none" }}>Privacy</a>

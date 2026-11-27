@@ -5,6 +5,14 @@ echo.
 REM Set Groq API Key (replace with your actual key)
 set GROQ_API_KEY=your_groq_api_key_here
 
+REM Check if git is installed for GitHub clone feature
+where git >nul 2>nul
+if %ERRORLEVEL% NEQ 0 (
+    echo WARNING: Git not found. GitHub clone feature will not work.
+    echo Please install Git from https://git-scm.com/
+    pause
+)
+
 REM Start Backend
 echo Starting FastAPI backend on http://localhost:8000...
 start "Code Docs AI Backend" cmd /k "cd /d %~dp0 && .venv\Scripts\python backend\main.py"
